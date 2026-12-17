@@ -19,8 +19,7 @@ const GEMINI_MODELS = [
 ];
 
 const OPENROUTER_MODELS = [
-  'google/gemini-2.5-flash-lite',
-  'openai/gpt-4o-mini',
+  'thinkingmachines/inkling-2-mini',
 ];
 
 const UPSTREAM_TIMEOUT_MS = 12000;
