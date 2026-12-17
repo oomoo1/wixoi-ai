@@ -4,7 +4,12 @@ import { handleChatRequest } from './server/chat.ts';
 
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), '');
-  const apiKey = env.OPENROUTER_API_KEY || process.env.OPENROUTER_API_KEY;
+  const chatEnv = {
+    N8N_WEBHOOK_URL: env.N8N_WEBHOOK_URL || process.env.N8N_WEBHOOK_URL,
+    N8N_WEBHOOK_SECRET: env.N8N_WEBHOOK_SECRET || process.env.N8N_WEBHOOK_SECRET,
+    GEMINI_API_KEY: env.GEMINI_API_KEY || process.env.GEMINI_API_KEY,
+    OPENROUTER_API_KEY: env.OPENROUTER_API_KEY || process.env.OPENROUTER_API_KEY,
+  };
 
   return {
     plugins: [
@@ -42,7 +47,7 @@ export default defineConfig(({ mode }) => {
 
               const response = await handleChatRequest(
                 fakeRequest,
-                { OPENROUTER_API_KEY: apiKey },
+                chatEnv,
                 '127.0.0.1'
               );
 

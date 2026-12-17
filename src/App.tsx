@@ -1794,7 +1794,7 @@ export default function App() {
                   </a>
                 </li>
                 <li>
-                  <a href="#roi" className="hover:text-white transition-colors">
+                  <a href="#estimate" className="hover:text-white transition-colors">
                     Capacity Model
                   </a>
                 </li>

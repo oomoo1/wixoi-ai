@@ -6,13 +6,24 @@ import {
 } from './validation.ts';
 
 export interface ChatEnv {
+  N8N_WEBHOOK_URL?: string;
+  N8N_WEBHOOK_SECRET?: string;
+  GEMINI_API_KEY?: string;
   OPENROUTER_API_KEY?: string;
   [key: string]: unknown;
 }
 
-const CANDIDATE_MODELS = [
-  'stealth/crouton-alpha',
+const GEMINI_MODELS = [
+  'gemini-2.5-flash-lite',
+  'gemini-3.5-flash-lite',
 ];
+
+const OPENROUTER_MODELS = [
+  'google/gemini-2.5-flash-lite',
+  'openai/gpt-4o-mini',
+];
+
+const UPSTREAM_TIMEOUT_MS = 12000;
 
 export const SYSTEM_PROMPT = `You are the official operational assistant for Wixoi (wixoi.com). You are an AI assistant, not a person.
 
@@ -38,6 +49,41 @@ const COMMON_HEADERS: Record<string, string> = {
   'Content-Type': 'application/json',
   'Cache-Control': 'no-store',
 };
+
+function cleanReply(text: string): string {
+  return text.replace(/\*\*/g, '').replace(/\*/g, '').trim();
+}
+
+async function fetchWithTimeout(
+  url: string,
+  init: RequestInit,
+  timeoutMs: number = UPSTREAM_TIMEOUT_MS
+): Promise<Response> {
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    return await fetch(url, { ...init, signal: controller.signal });
+  } finally {
+    clearTimeout(timeoutId);
+  }
+}
+
+function extractN8nReply(data: unknown): string | null {
+  const item = Array.isArray(data) ? data[0] : data;
+  if (!item || typeof item !== 'object') return null;
+  const obj = item as Record<string, unknown>;
+  for (const key of ['reply', 'output', 'text', 'message', 'response']) {
+    if (typeof obj[key] === 'string' && obj[key].trim()) {
+      return cleanReply(obj[key]);
+    }
+  }
+  const choices = obj.choices as Array<{ message?: { content?: string } }> | undefined;
+  const choiceText = choices?.[0]?.message?.content;
+  if (typeof choiceText === 'string' && choiceText.trim()) {
+    return cleanReply(choiceText);
+  }
+  return null;
+}
 
 export async function handleChatRequest(
   request: Request,
@@ -69,9 +115,13 @@ export async function handleChatRequest(
     );
   }
 
-  // 4. API Key check - strictly read from environment variable
-  const apiKey = env.OPENROUTER_API_KEY;
-  if (!apiKey) {
+  // 4. Upstream configuration check - strictly read from environment variables
+  const n8nUrl = env.N8N_WEBHOOK_URL?.trim();
+  const n8nSecret = env.N8N_WEBHOOK_SECRET?.trim();
+  const geminiKey = env.GEMINI_API_KEY?.trim();
+  const openrouterKey = env.OPENROUTER_API_KEY?.trim();
+
+  if (!n8nUrl && !geminiKey && !openrouterKey) {
     return new Response(
       JSON.stringify({
         reply: null,
@@ -122,53 +172,123 @@ export async function handleChatRequest(
     });
   }
 
-  // 6. Upstream OpenRouter invocation with timeout
+  // 6. Upstream routing: (a) n8n Webhook -> (b) Google Gemini API -> (c) OpenRouter fallback
   let reply: string | null = null;
 
-  for (const model of CANDIDATE_MODELS) {
-    const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 7500);
-
+  // (a) n8n Webhook primary
+  if (n8nUrl) {
     try {
-      const response = await fetch(
-        'https://openrouter.ai/api/v1/chat/completions',
-        {
-          method: 'POST',
-          headers: {
-            Authorization: `Bearer ${apiKey}`,
-            'Content-Type': 'application/json',
-            'HTTP-Referer': 'https://wixoi.com',
-            'X-Title': 'Wixoi',
-          },
-          body: JSON.stringify({
-            model,
-            messages: [
-              { role: 'system', content: SYSTEM_PROMPT },
-              ...validated.messages,
-            ],
-            max_tokens: 380,
-            temperature: 0.25,
-          }),
-          signal: controller.signal,
-        }
-      );
-
-      clearTimeout(timeoutId);
-
+      const n8nHeaders: Record<string, string> = {
+        'Content-Type': 'application/json',
+      };
+      if (n8nSecret) {
+        n8nHeaders['x-wixoi-secret'] = n8nSecret;
+      }
+      const response = await fetchWithTimeout(n8nUrl, {
+        method: 'POST',
+        headers: n8nHeaders,
+        body: JSON.stringify({
+          systemPrompt: SYSTEM_PROMPT,
+          messages: validated.messages,
+        }),
+      });
       if (response.ok) {
-        const data = (await response.json()) as {
-          choices?: Array<{ message?: { content?: string } }>;
-        };
-        const text = data?.choices?.[0]?.message?.content?.trim();
-        if (text) {
-          // Clean any remaining raw markdown asterisks
-          reply = text.replace(/\*\*/g, '').replace(/\*/g, '');
-          break;
-        }
+        const data = (await response.json()) as unknown;
+        reply = extractN8nReply(data);
       }
     } catch {
-      clearTimeout(timeoutId);
-      // Fall through to try next model in candidate list
+      // Fall through to Gemini / OpenRouter fallback
+    }
+  }
+
+  // (b) Google Gemini API direct
+  if (!reply && geminiKey) {
+    for (const model of GEMINI_MODELS) {
+      try {
+        const response = await fetchWithTimeout(
+          `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,
+          {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'x-goog-api-key': geminiKey,
+            },
+            body: JSON.stringify({
+              systemInstruction: {
+                parts: [{ text: SYSTEM_PROMPT }],
+              },
+              contents: validated.messages.map((m) => ({
+                role: m.role === 'assistant' ? 'model' : 'user',
+                parts: [{ text: m.content }],
+              })),
+              generationConfig: {
+                maxOutputTokens: 380,
+                temperature: 0.25,
+              },
+            }),
+          }
+        );
+
+        if (response.ok) {
+          const data = (await response.json()) as {
+            candidates?: Array<{
+              content?: { parts?: Array<{ text?: string }> };
+            }>;
+          };
+          const text = data?.candidates?.[0]?.content?.parts
+            ?.map((p) => p.text || '')
+            .join('')
+            .trim();
+          if (text) {
+            reply = cleanReply(text);
+            break;
+          }
+        }
+      } catch {
+        // Fall through to next Gemini model
+      }
+    }
+  }
+
+  // (c) OpenRouter fallback
+  if (!reply && openrouterKey) {
+    for (const model of OPENROUTER_MODELS) {
+      try {
+        const response = await fetchWithTimeout(
+          'https://openrouter.ai/api/v1/chat/completions',
+          {
+            method: 'POST',
+            headers: {
+              Authorization: `Bearer ${openrouterKey}`,
+              'Content-Type': 'application/json',
+              'HTTP-Referer': 'https://wixoi.com',
+              'X-Title': 'Wixoi',
+            },
+            body: JSON.stringify({
+              model,
+              messages: [
+                { role: 'system', content: SYSTEM_PROMPT },
+                ...validated.messages,
+              ],
+              max_tokens: 380,
+              temperature: 0.25,
+            }),
+          }
+        );
+
+        if (response.ok) {
+          const data = (await response.json()) as {
+            choices?: Array<{ message?: { content?: string } }>;
+          };
+          const text = data?.choices?.[0]?.message?.content?.trim();
+          if (text) {
+            reply = cleanReply(text);
+            break;
+          }
+        }
+      } catch {
+        // Fall through to next OpenRouter model
+      }
     }
   }
 
