@@ -22,7 +22,7 @@ const OPENROUTER_MODELS = [
   'thinkingmachines/inkling-2-mini',
 ];
 
-const UPSTREAM_TIMEOUT_MS = 12000;
+const UPSTREAM_TIMEOUT_MS = 20000;
 
 export const SYSTEM_PROMPT = `You are the official operational assistant for Wixoi (wixoi.com). You are an AI assistant, not a person.
 
@@ -269,7 +269,7 @@ export async function handleChatRequest(
                 { role: 'system', content: SYSTEM_PROMPT },
                 ...validated.messages,
               ],
-              max_tokens: 380,
+              max_tokens: 1500,
               temperature: 0.25,
             }),
           }
