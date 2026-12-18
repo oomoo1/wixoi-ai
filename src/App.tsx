@@ -511,11 +511,11 @@ export default function App() {
       clean.includes('price') ||
       clean.includes('cost') ||
       clean.includes('how much') ||
-      clean.includes('guarantee') ||
-      clean.includes('legal') ||
+      clean.includes('bundle') ||
+      clean.includes('discount') ||
       clean.includes('سعر')
     ) {
-      return '💼 Pricing & Guarantees:\n\n• As an AI assistant, I cannot answer questions about pricing, specific results, security guarantees, or legal matters.\n• Please schedule a free workflow review at #booking or email hq@wixoi.com.';
+      return '💼 Fixed-Scope Pricing & Bundles (No Free Trials):\n\n• Single Workflow: ,800 + /mo (EU: €1,500 + €350/mo)\n• Growth Bundle (2 workflows, 15% off): ,050 + /mo (EU: €2,550 + €600/mo)\n• Scale Bundle (3 workflows, 20% off): ,300 + /mo (EU: €3,600 + €750/mo)\n• Full Ops Suite (All 4 workflows, 25% off): ,400 + ,150/mo (EU: €4,500 + €900/mo)\n• Terms: 50% upfront, 50% on live delivery (7 days single / 14 days full suite); monthly care starts month 2.\n\n🗓️ Book a 30-min review at #booking or email hq@wixoi.com.';
     }
 
     if (
@@ -1010,14 +1010,14 @@ export default function App() {
                 sub: 'We build & connect everything for you',
               },
               {
-                label: 'SPEED TO RESULT',
-                value: '7-Day Live Pilot',
-                sub: 'Tested on your real sample files',
+                label: 'FIXED-SCOPE DELIVERY',
+                value: 'Live in 7 Days',
+                sub: 'Fixed price — 50% upfront, 50% on delivery',
               },
               {
-                label: 'RISK REVERSAL',
-                value: 'Verify First',
-                sub: 'See the output before you commit',
+                label: 'MULTI-WORKFLOW BUNDLES',
+                value: 'Up to 25% Off',
+                sub: 'Bundle 2 to 4 workflows with monthly care',
               },
               {
                 label: 'TEAM ENABLEMENT',
@@ -1676,7 +1676,7 @@ export default function App() {
                     </h3>
                     <p className="text-xs sm:text-sm text-white/70 mt-2 leading-relaxed">
                       We review one repetitive bottleneck in your business and map out your 7-day
-                      pilot with concrete architecture, timeline, and ROI calculation.
+                      fixed-scope build with concrete architecture, timeline, and fixed pricing.
                     </p>
                   </div>
 
@@ -2114,7 +2114,7 @@ export default function App() {
               <div className="space-y-3 text-xs sm:text-sm leading-relaxed">
 
                 <p>
-                  <strong>1. Workflow Scope:</strong> All pilot and production workflow builds
+                  <strong>1. Workflow Scope:</strong> All fixed-scope and production workflow builds
                   are governed by a written Statement of Work and Mutual NDA.
                 </p>
 
