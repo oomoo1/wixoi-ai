@@ -74,10 +74,10 @@ const hormoziPillars = [
       'Instead of 6-month consulting projects, we deploy your first working workflow on a real sample of your business files within one week.',
   },
   {
-    badge: 'ZERO-RISK GUARANTEE',
-    title: 'Judge the Real Output First',
+    badge: 'FIXED-SCOPE & BUNDLES',
+    title: 'Predictable Pricing, Up to 25% Off',
     description:
-      'You see the system summarizing your meetings, ranking your CRM leads, or extracting your PDFs in a live pilot before making any long-term commitment.',
+      'Start with a single fixed-scope workflow (50% upfront, 50% on live delivery) or bundle 2 to 4 workflows to save up to 25% with ongoing monthly care.',
   },
   {
     badge: 'FULL TEAM ADOPTION',
